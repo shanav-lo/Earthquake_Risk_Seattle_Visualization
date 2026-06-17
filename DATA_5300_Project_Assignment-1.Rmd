@@ -1,0 +1,95 @@
+---
+title: "DATA 5300 Project Assignment"
+output:
+  html_document:
+    df_print: paged
+date: "2024-11-04"
+---
+
+```{r setup, include=FALSE}
+#Loading libraries 
+library(lubridate)
+library(readr)
+library(dplyr)
+
+```
+
+
+```{r, echo=TRUE}
+#Importing the datasets
+penalty_data <- read_csv("penalty_file.csv")
+order_data<- read_csv("order_file.csv")
+
+
+```
+
+```{r, echo=TRUE}
+# Merge datasets on driver.id
+data <- merge(order_file, penalty_file, by = "driver.id")
+
+```
+
+## Data Preparation
+```{r, echo=TRUE}
+# Convert timestamps to datetime format
+data$order.placed.time <- ymd_hms(data$order.placed.time)
+data$delivery.completed.time <- ymd_hms(data$delivery.completed.time)
+
+# Calculate delivery time for non-canceled orders
+data <- data %>%
+  mutate(delivery_time = as.numeric(difftime(delivery.completed.time, order.placed.time, units = "mins")))
+```
+
+###Cancellation Rate Analysis 
+```{r, echo=TRUE}
+# Calculate cancellation rate
+cancellation_rate <- data %>%
+  group_by(penalty.variant) %>%
+  summarise(cancellation_rate = mean(cancel.dummy) * 100)
+print(cancellation_rate)
+```
+
+### Chi-square test for Cancellation Rate
+```{r, echo=TRUE}
+# Chi-square test
+cancellation_table <- table(data$cancel.dummy, data$penalty.variant)
+chisq_test_result <- chisq.test(cancellation_table)
+chisq_test_result
+
+```
+### Profit Analysis
+```{r, echo=TRUE}
+# Filter non-canceled orders
+non_canceled_data <- data %>% filter(cancel.dummy == 0)
+
+# Calculate average profit
+average_profit <- non_canceled_data %>%
+  group_by(penalty.variant) %>%
+  summarise(average_profit = mean(expected.profit, na.rm = TRUE))
+print(average_profit)
+
+```
+### ANOVA for profit
+```{r, echo=TRUE}
+profit_anova <- aov(expected.profit ~ penalty.variant, data = non_canceled_data)
+summary(profit_anova)
+
+```
+
+###Delivery Time Analysis
+```{r, echo=TRUE}
+# Calculate average delivery time
+average_delivery_time <- non_canceled_data %>%
+  group_by(penalty.variant) %>%
+  summarise(average_delivery_time = mean(delivery_time, na.rm = TRUE))
+print(average_delivery_time)
+
+```
+### ANOVA for delivery time
+```{r, echo=TRUE}
+delivery_time_anova <- aov(delivery_time ~ penalty.variant, data = non_canceled_data)
+summary(delivery_time_anova)
+
+```
+
+
